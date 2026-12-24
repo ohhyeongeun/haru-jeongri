@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>하루정리</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f3f5f4; --panel: #ffffff; --text: #1b2622; --muted: #5b6863;
+  --line: #d9dfdc; --accent: #17694f; --on-accent: #ffffff; --late: #b3341f; --track: #e6ebe8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141a18; --panel: #1d2522; --text: #e8eeeb; --muted: #a0ada7;
+    --line: #35403b; --accent: #6cc7a4; --on-accent: #10201a; --late: #ff9a85; --track: #2b3531;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; word-break: keep-all; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 80px; }
+header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; }
+h1 { font-size: 26px; line-height: 1.3; margin: 0; }
+h2 { font-size: 19px; margin: 0; }
+h3 { font-size: 14px; margin: 20px 0 4px; color: var(--muted); }
+h3.late { color: var(--late); }
+p { margin: 0; }
+.muted { color: var(--muted); font-size: 14px; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 14px; }
+.full { grid-column: 1 / -1; }
+label { display: grid; gap: 3px; font-size: 13px; color: var(--muted); min-width: 0; }
+input, select, button { font: inherit; color: inherit; }
+input:not([type=checkbox]), select { width: 100%; min-width: 0; height: 42px; padding: 6px 10px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font-size: 16px; }
+button { min-height: 40px; padding: 6px 14px; background: transparent; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+button.del { border-color: transparent; color: var(--muted); font-size: 14px; padding: 4px 8px; flex: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); min-height: 48px; }
+li:last-child { border-bottom: 0; }
+li .main { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
+li label.main { display: flex; align-items: center; gap: 10px; font-size: 16px; color: var(--text); cursor: pointer; }
+input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.done .title { text-decoration: line-through; color: var(--muted); }
+.due { flex: none; font-size: 14px; color: var(--muted); }
+.due.late { color: var(--late); font-weight: 700; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.month { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 20px; }
+.total { font-size: 28px; font-weight: 700; margin: 6px 0 10px; }
+.cat { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; padding: 4px 0; }
+.track { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; }
+.fill { height: 100%; background: var(--accent); }
+.empty { color: var(--muted); padding: 20px 0 4px; }
+details { margin-top: 16px; }
+summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 6px 0; }
+footer { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+footer p { flex: 1 1 280px; }
+#warning { border: 1px solid var(--late); color: var(--late); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+#toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; background: var(--text); color: var(--bg); border-radius: 8px; padding: 8px 16px; min-height: 48px; width: max-content; max-width: calc(100vw - 32px); }
+#toast button { border-color: currentColor; min-height: 32px; padding: 2px 10px; flex: none; }
+@media (max-width: 760px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+  .wrap { padding: 20px 14px 80px; }
+  section { padding: 16px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <p class="muted">하루정리</p>
+      <h1 id="today"></h1>
+    </div>
+    <p id="overview"></p>
+  </header>
+  <p id="warning" role="alert" hidden></p>
+
+  <main class="columns">
+    <section aria-labelledby="todo-h">
+      <h2 id="todo-h">할 일</h2>
+      <form id="todo-form">
+        <label class="full">할 일<input id="todo-title" required maxlength="200" autocomplete="off" placeholder="예: 전기요금 내기"></label>
+        <label>마감일 (선택)<input id="todo-due" type="date" max="9999-12-31"></label>
+        <button class="primary" style="align-self:end;height:42px">할 일 추가</button>
+      </form>
+      <div id="todos"></div>
+    </section>
+
+    <section aria-labelledby="spend-h">
+      <h2 id="spend-h">지출</h2>
+      <form id="spend-form">
+        <label>금액 (원)<input id="spend-amount" required inputmode="numeric" autocomplete="off" placeholder="예: 8,500"></label>
+        <label>분류<select id="spend-cat"></select></label>
+        <label>날짜<input id="spend-date" type="date" required max="9999-12-31"></label>
+        <label>메모 (선택)<input id="spend-memo" maxlength="100" autocomplete="off" placeholder="예: 점심"></label>
+        <button class="primary full">지출 추가</button>
+      </form>
+      <div class="month">
+        <button id="prev" type="button" aria-label="이전 달">‹</button>
+        <strong id="month"></strong>
+        <button id="next" type="button" aria-label="다음 달">›</button>
+      </div>
+      <div id="spends"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p class="muted">기록은 지금 쓰는 브라우저에만 저장됩니다. 인터넷 사용 기록을 지우면 함께 사라질 수 있으니 가끔 백업해 주세요.</p>
+    <button id="export" type="button">백업 저장</button>
+    <button id="import" type="button">백업 불러오기</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </footer>
+</div>
+<div id="toast" role="status" hidden><span id="toast-text"></span><button id="undo" type="button">되돌리기</button></div>
+
+<script>
+"use strict";
+const KEY = "haru-jeongri-v1";
+const CATS = ["식비", "교통", "생활", "주거·통신", "여가", "건강", "기타"];
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const todayISO = () => iso(new Date());
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const won = n => n.toLocaleString("ko-KR") + "원";
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2);
+
+const isDate = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(parse(s)) === s;
+const isAmount = n => Number.isSafeInteger(n) && n > 0 && n <= 1e12;
+function valid(d) {
+  return !!d && Array.isArray(d.todos) && Array.isArray(d.spends) &&
+    d.todos.every(t => t && typeof t.id === "string" && typeof t.title === "string" &&
+      typeof t.done === "boolean" && (t.due === "" || isDate(t.due))) &&
+    d.spends.every(s => s && typeof s.id === "string" && isAmount(s.amount) &&
+      CATS.includes(s.cat) && isDate(s.date) && typeof s.memo === "string");
+}
+
+let data = { todos: [], spends: [] };
+let blocked = false;
+let shownDay = todayISO();
+let month = shownDay.slice(0, 7);
+let undoData = null, toastTimer;
+
+function warn(text) { $("warning").textContent = text; $("warning").hidden = !text; }
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) { data = { todos: [], spends: [] }; return; }
+    const d = JSON.parse(raw);
+    if (!valid(d)) throw new Error("invalid");
+    data = d;
+  } catch {
+    blocked = true;
+    warn("저장된 기록을 읽지 못했습니다. 기존 기록을 덮어쓰지 않도록 저장을 멈췄습니다. 백업 파일이 있으면 아래 ‘백업 불러오기’로 복구해 주세요.");
+  }
+}
+// 저장에 성공했을 때만 화면의 기록을 바꾼다.
+function commit(next) {
+  if (blocked) return false;
+  try { localStorage.setItem(KEY, JSON.stringify(next)); }
+  catch { warn("저장하지 못했습니다. 브라우저의 저장 공간이나 비공개 모드를 확인해 주세요."); return false; }
+  data = next;
+  warn("");
+  render();
+  return true;
+}
+function toast(text, before) {
+  undoData = before || null;
+  $("toast-text").textContent = text;
+  $("undo").hidden = !before;
+  $("toast").hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(hideToast, 7000);
+}
+function hideToast() { clearTimeout(toastTimer); $("toast").hidden = true; undoData = null; }
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function delButton(name, action) {
+  const b = el("button", "del", "삭제");
+  b.type = "button";
+  b.setAttribute("aria-label", name + " 삭제");
+  b.onclick = action;
+  return b;
+}
+function dueText(due) {
+  const days = Math.round((parse(due) - parse(todayISO())) / 864e5);
+  if (days < 0) return `${-days}일 지남`;
+  if (days === 0) return "오늘";
+  if (days === 1) return "내일";
+  const d = parse(due);
+  const date = `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  return days > 300 ? `${d.getFullYear()}년 ${date}` : `${date} (${days}일 남음)`;
+}
+function todoItem(t) {
+  const li = el("li", t.done ? "done" : "");
+  const label = el("label", "main");
+  const box = el("input");
+  box.type = "checkbox";
+  box.checked = t.done;
+  box.onchange = () => {
+    hideToast();
+    if (!commit({ ...data, todos: data.todos.map(x => x.id === t.id ? { ...x, done: box.checked } : x) })) box.checked = t.done;
+  };
+  label.append(box, el("span", "title", t.title));
+  li.append(label);
+  if (t.due && !t.done) li.append(el("span", "due" + (t.due < todayISO() ? " late" : ""), dueText(t.due)));
+  li.append(delButton(t.title, () => {
+    const before = data;
+    if (commit({ ...data, todos: data.todos.filter(x => x.id !== t.id) })) toast("할 일을 삭제했습니다.", before);
+  }));
+  return li;
+}
+function renderTodos() {
+  const now = todayISO(), root = $("todos");
+  const wasOpen = root.querySelector("details")?.open;
+  root.replaceChildren();
+  const open = data.todos.filter(t => !t.done).sort((a, b) => (a.due || "9999-99").localeCompare(b.due || "9999-99"));
+  const groups = [
+    ["마감 지남", open.filter(t => t.due && t.due < now), "late"],
+    ["오늘", open.filter(t => t.due === now)],
+    ["다가오는 일", open.filter(t => t.due > now)],
+    ["마감일 없음", open.filter(t => !t.due)]
+  ];
+  for (const [name, items, cls] of groups) {
+    if (!items.length) continue;
+    const ul = el("ul");
+    ul.append(...items.map(todoItem));
+    root.append(el("h3", cls, `${name} ${items.length}`), ul);
+  }
+  const done = data.todos.filter(t => t.done);
+  if (!open.length) root.append(el("p", "empty", done.length ? "남은 할 일이 없습니다." : "아직 할 일이 없습니다. 위에 첫 할 일을 적어 보세요."));
+  if (done.length) {
+    const det = el("details"), ul = el("ul");
+    det.open = !!wasOpen;
+    ul.append(...done.map(todoItem));
+    det.append(el("summary", "", `완료한 일 ${done.length}`), ul);
+    root.append(det);
+  }
+}
+function renderSpends() {
+  const root = $("spends"), [y, m] = month.split("-").map(Number);
+  $("month").textContent = `${y}년 ${m}월`;
+  root.replaceChildren();
+  const list = data.spends.filter(s => s.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date));
+  const total = list.reduce((n, s) => n + s.amount, 0);
+  root.append(el("p", "total num", won(total)));
+  if (!list.length) { root.append(el("p", "empty", "이 달에 기록한 지출이 없습니다.")); return; }
+  CATS.map(c => [c, list.filter(s => s.cat === c).reduce((n, s) => n + s.amount, 0)])
+    .filter(x => x[1]).sort((a, b) => b[1] - a[1])
+    .forEach(([c, n]) => {
+      const row = el("div", "cat"), track = el("div", "track"), fill = el("div", "fill");
+      fill.style.width = n / total * 100 + "%";
+      track.append(fill);
+      row.append(el("span", "", c), track, el("span", "num", won(n)));
+      root.append(row);
+    });
+  root.append(el("h3", "", `내역 ${list.length}건`));
+  const ul = el("ul");
+  for (const s of list) {
+    const li = el("li"), main = el("div", "main");
+    main.append(el("div", "", s.memo || s.cat), el("div", "muted", `${parse(s.date).getDate()}일 · ${s.cat}`));
+    li.append(main, el("span", "num", won(s.amount)), delButton(`${s.memo || s.cat} ${won(s.amount)}`, () => {
+      const before = data;
+      if (commit({ ...data, spends: data.spends.filter(x => x.id !== s.id) })) toast("지출을 삭제했습니다.", before);
+    }));
+    ul.append(li);
+  }
+  root.append(ul);
+}
+function render() {
+  const now = todayISO();
+  $("today").textContent = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+  const open = data.todos.filter(t => !t.done && t.due);
+  const late = open.filter(t => t.due < now).length, due = open.filter(t => t.due === now).length;
+  $("overview").textContent = late || due
+    ? [due && `오늘 마감 ${due}건`, late && `마감 지남 ${late}건`].filter(Boolean).join(", ")
+    : "오늘까지 끝낼 일이 없습니다";
+  renderTodos();
+  renderSpends();
+}
+
+$("todo-form").onsubmit = e => {
+  e.preventDefault();
+  const title = $("todo-title").value.trim();
+  if (!title) { $("todo-title").value = ""; $("todo-title").reportValidity(); return; }
+  hideToast();
+  if (commit({ ...data, todos: [...data.todos, { id: newId(), title, due: $("todo-due").value, done: false }] })) {
+    e.target.reset();
+    $("todo-title").focus();
+  }
+};
+$("spend-amount").oninput = e => {
+  e.target.setCustomValidity("");
+  const digits = e.target.value.replace(/[,\s원]/g, "");
+  if (/^\d+$/.test(digits) && e.target.selectionStart === e.target.value.length) e.target.value = Number(digits).toLocaleString("ko-KR");
+};
+$("spend-form").onsubmit = e => {
+  e.preventDefault();
+  const box = $("spend-amount"), text = box.value.replace(/[,\s원]/g, "");
+  const amount = /^\d+$/.test(text) ? Number(text) : 0;
+  if (!isAmount(amount)) {
+    box.setCustomValidity("금액을 1 이상의 숫자로 적어 주세요.");
+    box.reportValidity();
+    return;
+  }
+  const date = $("spend-date").value;
+  hideToast();
+  const oldMonth = month;
+  month = date.slice(0, 7);
+  if (commit({ ...data, spends: [{ id: newId(), amount, cat: $("spend-cat").value, date, memo: $("spend-memo").value.trim() }, ...data.spends] })) {
+    box.value = "";
+    $("spend-memo").value = "";
+    box.focus();
+  } else month = oldMonth;
+};
+function moveMonth(step) {
+  const [y, m] = month.split("-").map(Number);
+  month = iso(new Date(y, m - 1 + step, 1)).slice(0, 7);
+  renderSpends();
+}
+$("prev").onclick = () => moveMonth(-1);
+$("next").onclick = () => moveMonth(1);
+$("undo").onclick = () => { const before = undoData; if (before && commit(before)) hideToast(); };
+
+$("export").onclick = () => {
+  if (blocked) { toast("읽을 수 있는 기록이 없어 백업하지 않았습니다."); return; }
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  a.download = `하루정리-백업-${todayISO()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("import").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  let next;
+  try { next = JSON.parse(await file.text()); } catch { next = null; }
+  if (!valid(next)) { toast("하루정리 백업 파일이 아니어서 불러오지 않았습니다."); return; }
+  if (!confirm(`할 일 ${next.todos.length}건, 지출 ${next.spends.length}건을 불러옵니다. 지금 기록은 이 내용으로 바뀝니다. 계속할까요?`)) return;
+  const before = blocked ? null : data, wasBlocked = blocked;
+  blocked = false;
+  if (commit({ todos: next.todos, spends: next.spends })) toast("백업을 불러왔습니다.", before);
+  else blocked = wasBlocked;
+};
+
+window.addEventListener("storage", e => { if (e.key === KEY || e.key === null) { hideToast(); blocked = false; warn(""); load(); render(); } });
+// 켜 둔 채 자정이 지나면 날짜와 마감 표시를 새로 고친다.
+setInterval(() => {
+  const now = todayISO();
+  if (now === shownDay) return;
+  if ($("spend-date").value === shownDay) $("spend-date").value = now;
+  if (month === shownDay.slice(0, 7)) month = now.slice(0, 7);
+  shownDay = now;
+  render();
+}, 30000);
+
+$("spend-cat").append(...CATS.map(c => new Option(c, c)));
+$("spend-date").value = shownDay;
+load();
+render();
+</script>
+</body>
+</html>
